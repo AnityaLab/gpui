@@ -79,7 +79,7 @@ impl NSStringExt for *mut AnyObject {
 }
 
 #[repr(C)]
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 struct NSRange {
     location: NSUInteger,
     length: NSUInteger,
@@ -100,7 +100,7 @@ impl NSRange {
     fn to_range(self) -> Option<Range<usize>> {
         if self.is_valid() {
             let start = self.location;
-            let end = start + self.length;
+            let end = start.checked_add(self.length)?;
             Some(start..end)
         } else {
             None
@@ -127,4 +127,86 @@ unsafe impl RefEncode for NSRange {
 
 fn ns_string(string: &str) -> *mut AnyObject {
     Retained::autorelease_ptr(NSString::from_str(string)).cast()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ns_range_to_range_handles_valid_invalid_and_overflowing_ranges() {
+        assert_eq!(
+            NSRange {
+                location: 3,
+                length: 5,
+            }
+            .to_range(),
+            Some(3..8)
+        );
+        assert_eq!(
+            NSRange {
+                location: 3,
+                length: 0,
+            }
+            .to_range(),
+            Some(3..3)
+        );
+        assert_eq!(NSRange::invalid().to_range(), None);
+        assert_eq!(
+            NSRange {
+                location: NSNotFound as NSUInteger,
+                length: 4,
+            }
+            .to_range(),
+            None
+        );
+        assert_eq!(
+            NSRange {
+                location: usize::MAX - 5,
+                length: 5,
+            }
+            .to_range(),
+            Some((usize::MAX - 5)..usize::MAX)
+        );
+        assert_eq!(
+            NSRange {
+                location: usize::MAX,
+                length: 0,
+            }
+            .to_range(),
+            Some(usize::MAX..usize::MAX)
+        );
+        assert_eq!(
+            NSRange {
+                location: 0,
+                length: usize::MAX,
+            }
+            .to_range(),
+            Some(0..usize::MAX)
+        );
+        assert_eq!(
+            NSRange {
+                location: usize::MAX,
+                length: 1,
+            }
+            .to_range(),
+            None
+        );
+        assert_eq!(
+            NSRange {
+                location: usize::MAX - 4,
+                length: 5,
+            }
+            .to_range(),
+            None
+        );
+        assert_eq!(
+            NSRange {
+                location: 1,
+                length: usize::MAX,
+            }
+            .to_range(),
+            None
+        );
+    }
 }
