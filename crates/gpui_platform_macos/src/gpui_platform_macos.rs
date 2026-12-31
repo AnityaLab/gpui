@@ -128,7 +128,6 @@ unsafe impl RefEncode for NSRange {
 fn ns_string(string: &str) -> *mut AnyObject {
     Retained::autorelease_ptr(NSString::from_str(string)).cast()
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
